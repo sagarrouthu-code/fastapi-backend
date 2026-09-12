@@ -185,3 +185,24 @@ def me(current_user = Depends(get_current_user)):
         "email": current_user.email,
         "role": current_user.role
     }
+
+@app.delete("/logout")
+def logout_user(
+    response: Response,
+    session_id: str = Cookie(None),
+    db: Session = Depends(get_db)
+):
+    if session_id is None:
+        return "No active session"
+
+    session = db.query(database_models.Session).filter(
+        database_models.Session.session_id == session_id
+    ).first()
+
+    if session:
+        db.delete(session)
+        db.commit()
+
+    response.delete_cookie("session_id")
+
+    return "Logged out successfully"
