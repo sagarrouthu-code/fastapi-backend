@@ -4,6 +4,8 @@ from database import SessionLocal, engine
 import database_models
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
+from auth import hash_password
+from models import UserRegister
 
 
 app = FastAPI()
@@ -108,3 +110,23 @@ def delete_product(id : int, db : Session = Depends(get_db)):
 
     else:
         return "Error occured"
+
+@app.post("/register")
+def register_user(user: UserRegister, db: Session = Depends(get_db)):
+
+    existing = db.query(database_models.User).filter(database_models.User.email == user.email).first()
+
+    if existing:
+        return "User already exists"
+
+    new_user = database_models.User(
+        email = user.email,
+        password_hash = hash_password(user.password)
+    )
+
+    db.add(new_user)
+    db.commit()
+
+    return "Registered Successfully"
+    
+

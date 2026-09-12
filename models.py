@@ -8,4 +8,6 @@ class Product (BaseModel):
     price: float
     quantity: int
 
-    
+class UserRegister (BaseModel):
+    email: str
+    password: str
