@@ -11,6 +11,7 @@ from auth import verify_password
 import uuid
 from models import UserLogin
 from datetime import datetime, timedelta, timezone
+from fastapi import Cookie
 
 
 app = FastAPI()
@@ -60,6 +61,17 @@ def init_db():
         db.commit()
     db.close()
 init_db()
+
+def get_current_user(session_id: str = Cookie(None), db: Session = Depends(get_db)):
+    if not session_id:
+        return None
+
+    session = db.query(database_models.Session).filter(database_models.Session.session_id == session_id).first()
+    if not session:
+        return None
+
+    user = db.query(database_models.User).filter(database_models.User.id == session.user_id).first()
+    return user
 
 @app.get("/products")
 def get_products(db: Session = Depends(get_db)):
@@ -160,3 +172,16 @@ def login_user(user: UserLogin, response: Response, db: Session = Depends(get_db
     response.set_cookie(key="session_id" , value=session_id, httponly=True, expires=expires)
 
     return "Logged in successfully"
+
+@app.get("/me")
+
+def me(current_user = Depends(get_current_user)):
+
+    if not current_user:
+        return "Not Authenticated"
+
+    return {
+        "id": current_user.id,
+        "email": current_user.email,
+        "role": current_user.role
+    }
