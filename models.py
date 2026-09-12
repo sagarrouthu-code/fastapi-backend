@@ -11,3 +11,7 @@ class Product (BaseModel):
 class UserRegister (BaseModel):
     email: str
     password: str
+
+class UserLogin (BaseModel):
+    email: str
+    password: str

@@ -4,6 +4,8 @@ from sqlalchemy import Column, Integer, String, Float
 
 from sqlalchemy import DateTime
 
+from datetime import datetime , timezone
+
 Base = declarative_base()
 
 class Product (Base):
@@ -30,4 +32,7 @@ class Session(Base):
 
     session_id = Column(Integer, primary_key=True)
     user_id = Column(Integer)
-    created_at = Column(DateTime)
+    created_at = Column(
+        DateTime(timezone=True), default=datetime.now(timezone.utc)
+        )
+

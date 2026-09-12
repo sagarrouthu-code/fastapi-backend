@@ -6,6 +6,11 @@ from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from auth import hash_password
 from models import UserRegister
+from fastapi import Response
+from auth import verify_password
+import uuid
+from models import UserLogin
+from datetime import datetime, timedelta, timezone
 
 
 app = FastAPI()
@@ -129,4 +134,29 @@ def register_user(user: UserRegister, db: Session = Depends(get_db)):
 
     return "Registered Successfully"
     
+@app.post("/login")
+def login_user(user: UserLogin, response: Response, db: Session = Depends(get_db)):
 
+    existing = db.query(database_models.User).filter(database_models.User.email == user.email).first()
+
+    if not existing:
+        return "Invalid credentials"
+
+    if not verify_password(user.password, existing.password_hash):
+        return "Invalid credentials"
+
+    session_id = str(uuid.uuid4())
+
+    new_session = database_models.Session(
+        session_id = session_id,
+        user_id = existing.id,
+        
+    )
+
+    db.add(new_session)
+    db.commit()
+
+    expires = datetime.now(timezone.utc) + timedelta(days=1)
+    response.set_cookie(key="session_id" , value=session_id, httponly=True, expires=expires)
+
+    return "Logged in successfully"
