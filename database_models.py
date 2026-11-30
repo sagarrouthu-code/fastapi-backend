@@ -5,6 +5,7 @@ from sqlalchemy import Column, Integer, String, Float
 from sqlalchemy import DateTime
 
 from datetime import datetime , timezone
+from sqlalchemy import Boolean
 
 Base = declarative_base()
 
@@ -18,14 +19,20 @@ class Product (Base):
     price = Column(Float)
     quantity = Column(Integer)
 
-class User (Base):
-
+class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
-    role = Column(String ,default="user")
+
     email = Column(String, unique=True, index=True)
-    password_hash = Column(String)
+
+    password_hash = Column(String, nullable=True)
+
+    role = Column(String, default="user")
+
+    google_id = Column(String, unique=True, nullable=True)
+
+    email_verified = Column(Boolean, default=False, nullable=False)
 
 class Session(Base):
     __tablename__ = "sessions"

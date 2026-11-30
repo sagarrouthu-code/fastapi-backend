@@ -10,9 +10,21 @@ from models import UserRegister, UserLogin, Token, Product
 from auth import hash_password, verify_password
 from jwt_auth import create_access_token, verify_access_token
 
+import os
+from fastapi import Request
+from starlette.middleware.sessions import SessionMiddleware
+from oauth import oauth
+
+from authlib.integrations.base_client import OAuthError
+
 
 security = HTTPBearer()
 app = FastAPI()
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.environ["SESSION_SECRET_KEY"]
+)
 
 
 # DATABASE DEPENDENCY
@@ -68,7 +80,7 @@ def login_user(
             detail="Invalid credentials"
         )
 
-    if not verify_password(user.password, existing.password_hash):
+    if not existing.password_hash or not verify_password(user.password, existing.password_hash ):
         raise HTTPException(
             status_code=401,
             detail="Invalid credentials"
@@ -274,3 +286,89 @@ def delete_product(
     db.commit()
 
     return {"message": "Product deleted successfully"}
+
+
+# GOOGLE LOGIN
+@app.get("/auth/google")
+async def google_login(request: Request):
+
+    redirect_uri = (
+        "http://localhost:8000/auth/google/callback"
+    )
+
+    return await oauth.google.authorize_redirect(
+        request,
+        redirect_uri
+    )
+
+
+@app.get("/auth/google/callback")
+async def google_callback(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    try:
+        token = await oauth.google.authorize_access_token(request)
+
+    except OAuthError:
+        raise HTTPException(
+            status_code=400,
+            detail="Google authentication failed"
+        )
+
+    user_info = token.get("userinfo")
+
+    if not user_info or not user_info.get("email_verified"):
+        raise HTTPException(
+            status_code=401,
+            detail="Google identity verification failed"
+        )
+
+    google_id = user_info.get("sub")
+    email = user_info.get("email")
+
+    if not google_id or not email:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Google identity"
+        )
+
+    # CHECK EXISTING GOOGLE USER
+    existing = db.query(database_models.User).filter(
+        database_models.User.google_id == google_id
+    ).first()
+
+    # REGISTER NEW GOOGLE USER
+    if not existing:
+
+        email_exists = db.query(database_models.User).filter(
+            database_models.User.email == email
+        ).first()
+
+        if email_exists:
+            raise HTTPException(
+                status_code=409,
+                detail="Email already registered. Account linking required."
+            )
+
+        existing = database_models.User(
+            email=email,
+            google_id=google_id,
+            password_hash=None,
+            role="user",
+            email_verified=True
+        )
+
+        db.add(existing)
+        db.commit()
+        db.refresh(existing)
+
+    # GENERATE OUR JWT
+    access_token = create_access_token(
+        data={"sub": existing.email}
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
